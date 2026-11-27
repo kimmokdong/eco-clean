@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>생태계 복원단</title>
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #4f9a45; font-family: "Jua", "Malgun Gothic", sans-serif; font-synthesis: none; } /* Jua(OFL)는 굵기가 하나라 가짜 굵게를 막는다 */
+    #game { position: fixed; inset: 0; }
+    #game canvas { display: block; touch-action: none; }
+    #light {
+      position: fixed; inset: 0; pointer-events: none;
+      background:
+        radial-gradient(ellipse at 22% 12%, rgba(255, 244, 196, 0.26), rgba(255, 244, 196, 0) 55%),
+        radial-gradient(ellipse at 50% 50%, rgba(12, 34, 30, 0) 55%, rgba(12, 34, 30, 0.2) 100%);
+    }
+    /* 정화가 끝나 갈수록 짙어지는 햇살: 비스듬한 빛줄기와 따뜻한 빛 */
+    #sun {
+      position: fixed; inset: -10%; pointer-events: none; opacity: 0; mix-blend-mode: screen;
+      background:
+        repeating-linear-gradient(118deg, rgba(255, 250, 214, 0) 0 70px, rgba(255, 250, 214, 0.07) 110px 150px, rgba(255, 250, 214, 0) 200px 300px),
+        radial-gradient(ellipse at 12% 0%, rgba(255, 244, 186, 0.28), rgba(255, 244, 186, 0) 42%);
+      animation: sunDrift 40s ease-in-out infinite alternate;
+    }
+    @keyframes sunDrift { from { transform: translateX(-3%); } to { transform: translateX(3%); } }
+    .plain #light, .plain #sun, .lite #light, .lite #sun { display: none; }
+    #panel {
+      position: fixed; top: 128px; right: 12px; width: 264px; max-height: calc(100vh - 140px); overflow-y: auto; z-index: 3; padding: 12px 14px; box-sizing: border-box;
+      background: rgba(255, 252, 240, 0.94); border: 3px solid #8a6a3a; border-radius: 16px;
+      box-shadow: 0 4px 0 #6d5129, 0 8px 18px rgba(0, 0, 0, 0.25); color: #3d2f1c; font-size: 13px;
+    }
+    #panel.closed { width: auto; padding: 4px 10px; opacity: 0.75; }
+    #panel.closed > :not(header) { display: none; }
+    #panel header { display: flex; justify-content: space-between; align-items: center; font-weight: 700; font-size: 15px; }
+    #panel h3 { margin: 12px 0 6px; font-size: 12px; color: #7a5c2e; }
+    #panel .row { display: flex; gap: 4px; flex-wrap: wrap; }
+    #panel button {
+      flex: 1; min-width: 40px; padding: 5px 4px; border: 2px solid #8a6a3a; border-radius: 9px; background: #ffe9a8;
+      color: #3d2f1c; font: inherit; font-weight: 700; cursor: pointer; box-shadow: 0 2px 0 #b8935a;
+    }
+    #panel button:active { transform: translateY(2px); box-shadow: none; }
+    #panel button.on { background: #8fd66b; }
+    #panel input[type="range"] { width: 100%; accent-color: #4fae5a; }
+    #panel label { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
+    #panel label span { min-width: 64px; }
+    #stats { margin: 10px 0 0; padding: 8px; background: #3d2f1c; color: #e6f5c8; border-radius: 8px; font: 12px/1.5 Consolas, monospace; white-space: pre; }
+    /* 시작 화면: 불러오는 동안에도 보여야 해서 여기에 둔다. 단추는 src/ui/start.ts 가 단다. --u = 화면에 맞춘 크기 한 칸 */
+    #start { --u: min(1vw, 1.72vh); position: fixed; inset: 0; z-index: 10; overflow: hidden; background: #4f9a45 url(textures/title.jpg) center 62% / cover; color: #fff3d3; font-size: calc(2.2 * var(--u)); font-weight: 900; word-break: keep-all; text-align: center; transition: opacity 0.45s; }
+    #start.off { opacity: 0; }
+    #start .hang { position: absolute; left: 50%; top: 0; width: calc(54 * var(--u)); transform: translateX(-50%); padding-top: calc(7 * var(--u)); }
+    #start .hang::before { content: ''; position: absolute; left: 14%; right: 14%; top: 0; height: calc(7.4 * var(--u)); background: repeating-linear-gradient(155deg, #e9cd92 0 5px, #b98e4c 5px 8px) left / 12px 100% no-repeat, repeating-linear-gradient(155deg, #e9cd92 0 5px, #b98e4c 5px 8px) right / 12px 100% no-repeat; }
+    #start .board { position: relative; padding: calc(2 * var(--u)) calc(2 * var(--u)) calc(2.4 * var(--u)); background: linear-gradient(rgba(255, 226, 170, 0.16), rgba(60, 28, 6, 0.22)), url(textures/wood.jpg) center / 420px; border: 8px solid #4a2c14; border-radius: 22px 16px 24px 17px / 17px 23px 16px 22px; box-shadow: inset 0 4px 0 rgba(255, 232, 185, 0.45), inset 0 -8px 0 rgba(50, 24, 6, 0.28), 0 8px 0 #2c1908, 0 18px 30px rgba(0, 0, 0, 0.4); text-shadow: 0 3px 0 rgba(50, 26, 8, 0.85); }
+    #start h1 { margin: 0; white-space: nowrap; font-size: calc(7 * var(--u)); line-height: 1.2; letter-spacing: 0.02em; color: #fff6da; -webkit-text-stroke: calc(1.1 * var(--u)) #4a2c14; paint-order: stroke fill; text-shadow: 0 calc(0.5 * var(--u)) 0 #2c1908; }
+    #start .board p { margin: 0; font-size: calc(2.7 * var(--u)); }
+    #start .menu { margin-top: calc(2.4 * var(--u)); display: flex; flex-direction: column; align-items: center; gap: calc(1.4 * var(--u)); }
+    #start .menu p, #start .load { margin: 0; padding: calc(0.8 * var(--u)) calc(2.4 * var(--u)); border: 3px solid #a67c42; border-radius: 12px 18px 10px 20px / 18px 10px 20px 12px; background: #fbf0cf; color: #3b2614; box-shadow: 0 5px 0 rgba(60, 32, 10, 0.5); }
+    #start button { font: inherit; cursor: pointer; border-radius: 16px; }
+    #start .go { min-width: calc(26 * var(--u)); padding: calc(1 * var(--u)) calc(3 * var(--u)); font-size: calc(4 * var(--u)); color: #fff; background: linear-gradient(#8fd455, #57a537); border: 4px solid #2c5f1d; box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.5), 0 7px 0 #2c5f1d, 0 14px 20px rgba(0, 0, 0, 0.35); text-shadow: 0 3px 0 #2c5f1d; }
+    #start .sub { padding: calc(0.7 * var(--u)) calc(2.4 * var(--u)); color: #fff1cf; background: #7a4d26; border: 3px solid #4a2c14; box-shadow: 0 5px 0 #2c1908; }
+    #start .danger { background: #cf4128; border-color: #6f1d10; box-shadow: 0 5px 0 #6f1d10; }
+    #start button:hover { filter: brightness(1.07); }
+    #start button:active { transform: translateY(4px); }
+    #start button:focus-visible { outline: 4px solid #fff; outline-offset: 3px; }
+    #start .row { display: flex; gap: calc(1.6 * var(--u)); }
+    /* 불러오는 동안에는 자바스크립트가 바빠서, 그와 상관없이 움직이는 transform 만 쓴다 */
+    #start .load { display: flex; align-items: center; gap: calc(0.8 * var(--u)); }
+    #start .load i { width: calc(1.5 * var(--u)); height: calc(1.5 * var(--u)); border-radius: 0 85% 0 85%; background: linear-gradient(135deg, #b6ec72, #4c9a36); animation: leafHop 0.9s ease-in-out infinite; }
+    #start .load i:nth-child(2) { animation-delay: -0.75s; } #start .load i:nth-child(3) { animation-delay: -0.6s; margin-right: calc(0.6 * var(--u)); }
+    @keyframes leafHop { 50% { transform: translateY(-45%) rotate(20deg); } }
+    @media (prefers-reduced-motion: reduce) { #start, #start * { animation: none !important; transition: none !important; } }
+    /* 성장 창: 공방의 나무 벽에 능력 카드를 걸어 둔 모습. 게임은 멈추지 않는다 */
+    #grow {
+      position: fixed; inset: 0; margin: auto; width: min(1180px, calc(100% - 24px)); height: min(720px, calc(100% - 20px)); padding: 14px 24px 12px; box-sizing: border-box; display: none;
+      background: linear-gradient(rgba(58, 30, 10, 0.3), rgba(40, 20, 6, 0.5)), url(textures/wood.jpg) 0 0 / 420px; border: 8px solid #4a2c14; border-radius: 20px 16px 22px 16px / 16px 22px 16px 20px;
+      box-shadow: inset 0 3px 0 rgba(255, 232, 185, 0.4), 0 8px 0 #2c1908, 0 18px 40px rgba(0, 0, 0, 0.5), 0 0 0 100vmax rgba(14, 30, 26, 0.66); color: #3b2614; font-size: 15px; word-break: keep-all;
+    }
+    #grow.open { display: flex; flex-direction: column; }
+    #grow header { display: flex; align-items: center; gap: 12px; flex: none; color: #fff3d3; text-shadow: 0 2px 0 #2c1908; font-weight: 900; }
+    #grow header > b { font-size: 28px; margin-right: auto; }
+    #grow .eco { font-size: 30px; font-variant-numeric: tabular-nums; }
+    #grow button { font: inherit; font-weight: 900; cursor: pointer; }
+    #grow footer button { padding: 7px 16px; border: 3px solid #4a2c14; border-radius: 11px; background: #7a4d26; color: #fff1cf; box-shadow: 0 4px 0 #2c1908; }
+    #grow button:active { transform: translateY(3px); }
+    #grow button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+    #grow .x { width: 52px; height: 52px; padding: 0; border: 0; background: none; box-shadow: none; display: grid; place-items: center; filter: drop-shadow(0 4px 3px rgba(0, 0, 0, 0.35)); }
+    #grow .page { flex: 1; min-height: 0; margin-top: 12px; display: flex; flex-direction: column; }
+    #grow .rack { flex: 1; min-height: 0; display: grid; grid-template: 1fr 1fr / repeat(4, 1fr); gap: 56px 18px; padding: 26px 4px 34px; }
+    #grow .slot { position: relative; min-height: 0; }
+    /* 가로대와 밧줄 */
+    #grow .slot::before { content: ''; position: absolute; left: -10px; right: -10px; top: -22px; height: 16px; background: linear-gradient(#8b5a2c, #4a2c14); box-shadow: 0 4px 6px rgba(0, 0, 0, 0.4); }
+    #grow .slot::after { content: ''; position: absolute; left: 22px; right: 22px; top: -18px; height: 24px; pointer-events: none; background: repeating-linear-gradient(155deg, #e9cd92 0 4px, #b98e4c 4px 7px) left / 9px 100% no-repeat, repeating-linear-gradient(155deg, #e9cd92 0 4px, #b98e4c 4px 7px) right / 9px 100% no-repeat; }
+    #grow .group { position: absolute; left: 42px; top: -30px; z-index: 1; padding: 1px 14px; border: 3px solid #4a2c14; border-radius: 10px; background: linear-gradient(rgba(255, 226, 170, 0.2), rgba(60, 28, 6, 0.2)), url(textures/wood.jpg) center / 200px; color: #fff3d3; text-shadow: 0 2px 0 #4a2c14; font-weight: 900; }
+    #grow .card { position: absolute; inset: 0; padding: 10px 14px; border: 3px solid #a67c42; border-radius: 12px 18px 10px 20px / 18px 10px 20px 12px; background: radial-gradient(circle at 18% 12%, rgba(255, 255, 255, 0.6), transparent 42%), #e6d6ab; box-shadow: 0 5px 0 rgba(60, 32, 10, 0.5); overflow: hidden; }
+    #grow .can .card { border-color: #2d6b26; background-color: #fbf0cf; box-shadow: 0 0 0 4px #8fd455, 0 8px 0 4px #2d6b26; }
+    #grow .max .card { border-color: #d69a1c; background-color: #ffe9a6; }
+    #grow .top { display: flex; gap: 10px; align-items: center; }
+    #grow .pic { flex: none; width: 70px; height: 70px; display: grid; place-items: center; border-radius: 50%; background: radial-gradient(#fffdf2, #ecd9a6); border: 3px solid #c9a565; }
+    #grow .top b { display: block; font-size: 21px; font-weight: 900; line-height: 1.2; }
+    #grow .top small { display: block; font-size: 13px; line-height: 1.25; color: #7d6340; }
+    #grow .value { margin-top: 5px; font-size: 18px; font-weight: 800; color: #8a7350; white-space: nowrap; }
+    #grow .value b { color: #2f7a24; }
+    #grow .value b:not(:empty)::before { content: '▸'; margin: 0 8px; color: #8a7350; }
+    #grow .max .value { color: #8a5a0a; }
+    #grow .pips { display: flex; align-items: center; gap: 4px; height: 30px; }
+    #grow .pips > i { width: 16px; height: 16px; box-sizing: border-box; border: 2px solid #bfa370; border-radius: 0 85% 0 85%; background: #d8c594; }
+    #grow .pips > .on { background: linear-gradient(135deg, #b6ec72, #4c9a36); border-color: #2d6b26; }
+    #grow .pips > .next { background: #fff4c9; border-color: #f0b52b; animation: pipPulse 1.4s infinite; }
+    #grow .pips > .sp { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; }
+    #grow .pips > .sp:not(.on):not(.next) i { filter: brightness(0); opacity: 0.35; }
+    #grow .pips > .sp.on { background: #ffe894; border-color: #e0a92e; }
+    @keyframes pipPulse { 50% { box-shadow: 0 0 0 5px rgba(255, 201, 60, 0.45); } }
+    #grow .soon { display: flex; align-items: center; gap: 4px; min-height: 32px; font-size: 14px; font-weight: 700; color: #8a5a0a; }
+    #grow .buy { position: absolute; left: 50%; bottom: -24px; min-width: 138px; transform: translateX(-50%); display: flex; align-items: center; justify-content: center; gap: 6px; padding: 5px 14px; white-space: nowrap; border: 3px solid #2c5f1d; border-radius: 13px; background: linear-gradient(#8fd455, #57a537); color: #fff; text-shadow: 0 2px 0 #2c5f1d; font-size: 20px; box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.5), 0 5px 0 #2c5f1d; }
+    #grow .buy:active { transform: translate(-50%, 4px); }
+    #grow .buy:disabled { background: linear-gradient(#cbbb9c, #a89672); border-color: #73603f; box-shadow: 0 5px 0 #73603f; text-shadow: 0 2px 0 #73603f; color: #fff8e6; cursor: default; transform: translateX(-50%); }
+    #grow .max .buy { background: linear-gradient(#ffe28a, #f0b52b); border-color: #95660d; box-shadow: 0 5px 0 #95660d; color: #5a3a05; text-shadow: none; font-size: 16px; }
+    #grow .max .buy i { display: none; }
+    #grow footer { flex: none; display: flex; gap: 10px; align-items: center; justify-content: flex-end; }
+    #grow footer button:disabled { opacity: 0.5; cursor: default; }
+    #grow { z-index: 5; }
+    #grow .note { margin: 6px 0 0; color: #7a5c2e; font-size: 14px; }
+    #grow footer .note { flex: 1; margin: 0; color: #f6e3b6; font-size: 15px; }
+    @media (max-height: 720px) {
+      #grow .top small { display: none; }
+      #grow { padding-top: 8px; } #grow header > b { font-size: 22px; } #grow .pic { width: 54px; height: 54px; } #grow .pic i { transform: scale(0.78); }
+      #grow .top b { font-size: 18px; } #grow .page { margin-top: 6px; } #grow .soon { min-height: 26px; } #grow .pips { height: 26px; }
+    }
+    @media (max-width: 1120px) { #grow .top small { display: none; } #grow .value { font-size: 15px; } #grow .pips { gap: 2px; } #grow .pips > i { width: 14px; height: 14px; } #grow .pips > .sp { width: 26px; height: 26px; } #grow .card { padding: 8px 10px; } #grow .soon { font-size: 12px; } }
+    @media (max-width: 900px) { #grow .rack { grid-template: none / 1fr 1fr; grid-auto-rows: 210px; } #grow .page { overflow-y: auto; } }
+    @media (prefers-reduced-motion: reduce) { #grow .next { animation: none !important; } }
+    #grow i { display: block; flex: none; }
+    #hint { position: fixed; left: 12px; bottom: 10px; padding: 5px 10px; border-radius: 10px; background: rgba(0, 0, 0, 0.45); color: #fff; font-size: max(12px, calc(15px * var(--hud))); }
+  </style>
+</head>
+<body>
+  <div id="game"></div>
+  <!-- 햇빛과 가장자리 어둠: 브라우저가 겹쳐 그려 주므로 게임 렌더링 비용이 없다 -->
+  <div id="light"></div>
+  <div id="sun"></div>
+  <aside id="panel" class="closed">
+    <header><span>디버그 패널</span><button id="toggle" style="flex:none">펴기</button></header>
+    <h3>정화율 <b id="purityLabel">0%</b></h3>
+    <input id="purity" type="range" min="0" max="100" value="0" aria-label="전체 정화율" />
+    <div class="row" id="purityButtons"></div>
+    <h3>쓰레기 개수 (목표)</h3>
+    <div class="row" id="countButtons"></div>
+    <label><span>크기 배율</span><input id="sizeMul" type="range" min="50" max="200" value="100" aria-label="쓰레기 크기 배율" /><b id="sizeLabel">1.0</b></label>
+    <h3>성장 (시험용)</h3>
+    <div class="row"><button id="ecoPlus">에코 +1,000</button><button id="growReset">성장 처음으로</button></div>
+    <div class="row"><button id="wipe">저장 지우고 처음부터</button></div>
+    <h3>효과 (성능 비교용)</h3>
+    <div class="row"><button id="refraction" class="on">물 굴절 켜짐</button><button id="ambient" class="on">분위기 켜짐</button></div>
+    <h3>물에 뜬 느낌 (쓰레기 일부만 까딱임)</h3>
+    <label><span>까딱이는 비율</span><input id="loose" type="range" min="0" max="40" value="10" aria-label="까딱이는 쓰레기 비율" /><b id="looseLabel">10%</b></label>
+    <label><span>까딱임 세기</span><input id="bobAmp" type="range" min="0" max="40" value="5" aria-label="까딱임 세기" /><b id="bobLabel">0.5</b></label>
+    <h3>화면</h3>
+    <div class="row"><button id="reset">처음 상태</button></div>
+    <div id="stats"></div>
+  </aside>
+  <div id="cur" hidden></div>
+  <div id="guide"></div>
+  <div id="tip" class="paper" role="status"></div>
+  <div id="hud"></div>
+  <aside id="grow"></aside>
+  <aside id="dex" class="win"></aside>
+  <aside id="badges" class="win"></aside>
+  <aside id="settings" class="win"></aside>
+  <div id="mapFrame"></div>
+  <div id="party" role="status"></div>
+  <div id="hint">클릭·스페이스: 뜰채 던지기 · WASD·방향키: 이동 · M 지도 · T 키우기 · B 도감 · N 업적 · Esc 설정</div>
+  <main id="start">
+    <div class="hang">
+      <div class="board"><h1>생태계 복원단</h1><p>숲속 호수를 다시 맑게!</p></div>
+      <div class="menu" aria-live="polite"><div class="load"><i></i><i></i><i></i>호수를 그리는 중…</div></div>
+    </div>
+  </main>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

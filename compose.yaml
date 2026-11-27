@@ -1,0 +1,25 @@
+# 실행: docker compose up -d --build   (먼저 .env.example 을 .env 로 복사해 참가 코드를 적는다)
+name: lake
+services:
+  lake:
+    build: .
+    restart: unless-stopped
+    init: true
+    env_file: .env
+    environment:
+      PORT: 5190
+    ports:
+      - "${PORT:-5190}:5190"
+    volumes:
+      - lake-data:/data   # 반의 기록(world.json, 날짜별 백업, 타임랩스)
+    mem_limit: 256m
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5190/api/status').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+volumes:
+  lake-data:
